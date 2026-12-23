@@ -15,8 +15,8 @@ TreeNote is an Electron-based desktop notes app that organizes notes in a parent
 
 ## Installation
 
-Download the latest TreeNote-Setup installer for your platform from the
-[GitHub Releases](https://github.com/musuk/treenote/releases/latest) page.
+Download the Windows installer or portable app, universal macOS DMG, or Linux AppImage from the
+[GitHub Releases](https://github.com/musukvl/treenote/releases/latest) page.
 
 No additional runtime or dependencies required — TreeNote is a self-contained executable.
 
@@ -32,7 +32,7 @@ No additional runtime or dependencies required — TreeNote is a self-contained 
 
 ### Prerequisites
 
-- Node.js 22.22.2+ (or 24.15+)
+- Node.js 24.15+ (24.x recommended), 22.22.2+ (22.x), or 26+
 - npm
 
 ### Install dependencies
@@ -92,7 +92,7 @@ npm run package:dir
 
 These scripts install dependencies and build from scratch:
 
-- `build.sh` – generic build (`npm ci` + `npm run build`)
+- `build.sh` – install dependencies and create the native package in `dist/`
 - `build-win.sh` – Windows installer + portable packaging via `electron-builder`
 - `build-win.bat` – Windows batch equivalent of `build-win.sh`; outputs to `dist/`
 
@@ -140,7 +140,7 @@ npm run typecheck
 Additional scripts:
 
 - `npm run test:watch`
-- `npm run test:e2e`
+- `npm run test:e2e` — build and test in Electron using an isolated notes file. On headless Linux use `xvfb-run -a npm run test:e2e`.
 - `npm run lint:fix`
 
 ## Data Storage
@@ -174,7 +174,7 @@ Core shortcuts available via app menu:
 
 ### Download and install (recommended)
 
-1. Download `TreeNote Setup <version>.exe` from [GitHub Releases](../../releases).
+1. Download `TreeNote-Setup-<version>.exe` from [GitHub Releases](../../releases).
 2. Run the installer — it installs per-user (no admin required).
 3. The installer adds the TreeNote directory to your **user PATH** automatically.
 4. Open a new command prompt and run:
@@ -184,7 +184,7 @@ Core shortcuts available via app menu:
 
 ### Portable (no install)
 
-Download `TreeNote <version>.exe`, place it anywhere, and run it directly.
+Download `TreeNote-<version>.exe`, place it anywhere, and run it directly.
 No PATH changes are made in portable mode.
 
 ### Uninstall

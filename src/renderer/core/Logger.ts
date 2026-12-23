@@ -1,4 +1,3 @@
-import type { App } from './App';
 import type { LogLevel } from '../../shared/ipc';
 
 /**
@@ -6,12 +5,10 @@ import type { LogLevel } from '../../shared/ipc';
  * Logs to console and optionally forwards to main process via IPC.
  */
 export class Logger {
-  private app: App;
   private _enabled = false;
 
-  constructor(app: App) {
-    this.app = app;
-    // Enable debug logging if URL has ?debug or env var is set
+  constructor() {
+    // Enable debug logging if URL has ?debug
     this._enabled = typeof window !== 'undefined' && window.location?.search?.includes('debug');
   }
 

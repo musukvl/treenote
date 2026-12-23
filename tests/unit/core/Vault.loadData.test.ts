@@ -83,6 +83,28 @@ describe('Vault.loadData integrity', () => {
     expect(vault.root?.id).toBe('root-1');
   });
 
+  it('serializes overlapping saves and retains edits made during a write', async () => {
+    vi.mocked(storage.load).mockResolvedValue(validTreeJson());
+    await vault.loadData();
+    let finish!: () => void;
+    save.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vault.updateContent('root-1', 'first');
+    const first = vault.saveNow();
+    vault.updateContent('root-1', 'second');
+    const second = vault.saveNow();
+    expect(save).toHaveBeenCalledTimes(1);
+    finish();
+    await Promise.all([first, second]);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(save.mock.calls[1][0]).root.content).toBe('second');
+    expect(vault.isDirty).toBe(false);
+  });
+
   it('shows an error dialog after repeated save failures', async () => {
     (storage.load as ReturnType<typeof vi.fn>).mockResolvedValue(validTreeJson());
     await vault.loadData();

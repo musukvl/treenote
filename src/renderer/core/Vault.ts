@@ -20,6 +20,8 @@ export class Vault extends Component {
   private storage: StorageAdapter;
   private _data: TreeData | null = null;
   private _dirty = false;
+  private pendingSave: Promise<void> | null = null;
+  private revision = 0;
   private _debouncedSave: ReturnType<typeof debounce>;
   private _index: Map<string, NoteNode> = new Map();
   private _consecutiveSaveErrors = 0;
@@ -254,6 +256,7 @@ export class Vault extends Component {
   }
 
   private markDirty(): void {
+    this.revision++;
     this._dirty = true;
     this.app.events.trigger('save-status-change', 'unsaved');
     this._debouncedSave();
@@ -266,14 +269,26 @@ export class Vault extends Component {
   }
 
   private async save(): Promise<void> {
+    // A manual save or quit must wait for an earlier autosave before taking its snapshot.
+    while (this.pendingSave) await this.pendingSave;
+    if (!this._dirty) return;
+    this.pendingSave = this.writeSnapshot().finally(() => {
+      this.pendingSave = null;
+    });
+    await this.pendingSave;
+  }
+
+  private async writeSnapshot(): Promise<void> {
+    const revision = this.revision;
     if (!this._data || !this._dirty) return;
     this.app.events.trigger('save-status-change', 'saving');
     try {
       this._data.metadata.updatedAt = Date.now();
       const json = JSON.stringify(this._data);
       await this.storage.save(json);
-      this._dirty = false;
       this._consecutiveSaveErrors = 0;
+      if (revision !== this.revision) return;
+      this._dirty = false;
       this.app.events.trigger('save-status-change', 'saved');
       this.app.events.trigger('data-saved');
       this.app.logger.debug('Vault', 'Data saved.');

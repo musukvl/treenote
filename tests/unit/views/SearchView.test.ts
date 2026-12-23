@@ -104,6 +104,9 @@ describe('SearchView', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     vi.advanceTimersByTime(200);
 
+    (resultItems[0] as HTMLElement).click();
+    expect(mockApp.workspace.treeView.selectNode).not.toHaveBeenCalled();
+
     const snippet = parentEl.querySelector('.search-view__result-snippet') as HTMLElement;
     expect(snippet).toBeTruthy();
     expect(snippet.textContent?.toLowerCase()).toContain('keyword');

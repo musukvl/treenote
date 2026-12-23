@@ -89,7 +89,7 @@ describe('EditorView', () => {
     expect(mockApp.vault.renameNote).toHaveBeenCalledWith('n1', 'New title');
   });
 
-  it('updates content with debounce for active note', () => {
+  it('keeps the last keystroke on the original note when switching immediately', () => {
     vi.useFakeTimers();
     const node = makeNode('n1', 'Title', '');
     mockApp.events.trigger('active-note-change', node);
@@ -100,11 +100,11 @@ describe('EditorView', () => {
     contentArea.value = 'AB';
     contentArea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    expect(mockApp.vault.updateContent).not.toHaveBeenCalled();
+    mockApp.events.trigger('active-note-change', makeNode('n2', 'Other'));
 
     vi.advanceTimersByTime(300);
-    expect(mockApp.vault.updateContent).toHaveBeenCalledTimes(1);
-    expect(mockApp.vault.updateContent).toHaveBeenCalledWith('n1', 'AB');
+    expect(mockApp.vault.updateContent).toHaveBeenCalledTimes(2);
+    expect(mockApp.vault.updateContent).toHaveBeenLastCalledWith('n1', 'AB');
   });
 
   it('reflects external note rename for active note', () => {

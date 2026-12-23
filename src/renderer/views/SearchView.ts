@@ -1,3 +1,4 @@
+import { Component } from '../core/Component';
 import { View } from '../core/View';
 import { createDiv, createEl, createSpan } from '../helpers/dom';
 import { flattenTree } from '../helpers/tree-utils';
@@ -10,6 +11,7 @@ const SEARCH_DEBOUNCE_MS = 150;
  * Searches both note names and content (case-insensitive).
  */
 export class SearchView extends View {
+  private readonly resultEvents = this.addChild(new Component());
   private inputEl!: HTMLInputElement;
   private resultsEl!: HTMLElement;
   private resultCountEl!: HTMLElement;
@@ -35,6 +37,7 @@ export class SearchView extends View {
     this.resultsEl = createDiv({ cls: 'search-view__results', parent: this.contentEl });
 
     this.debouncedSearch = debounce(() => this.performSearch(), SEARCH_DEBOUNCE_MS);
+    this.register(() => this.debouncedSearch.cancel());
 
     this.registerDomEvent(this.inputEl, 'input', () => this.debouncedSearch());
 
@@ -69,6 +72,8 @@ export class SearchView extends View {
 
   private performSearch(): void {
     const query = this.inputEl.value.trim().toLowerCase();
+    this.resultEvents.unload();
+    this.resultEvents.load();
     this.resultsEl.empty();
 
     if (!query) {
@@ -115,12 +120,12 @@ export class SearchView extends View {
         snippetEl.textContent = snippet;
       }
 
-      this.registerDomEvent(resultEl, 'click', () => {
+      this.resultEvents.registerDomEvent(resultEl, 'click', () => {
         this.app.workspace.treeView.selectNode(node.id);
         this.app.workspace.focusView('editor');
       });
 
-      this.registerDomEvent(resultEl, 'keydown', (e) => {
+      this.resultEvents.registerDomEvent(resultEl, 'keydown', (e) => {
         if (e.key === 'Enter') {
           this.app.workspace.treeView.selectNode(node.id);
           this.app.workspace.focusView('editor');

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
 import { join, extname, resolve } from 'path';
 import { registerIpcHandlers } from './ipc-handlers';
 import { registerNavigationGuards } from './navigation-guards';
@@ -8,6 +8,11 @@ import { IPC } from './constants';
 import { getDefaultDataFilePath } from './data-path';
 import { logger } from './logger';
 import { isTrustedIpcSender } from './ipc-security';
+import { APP_HOST, APP_ORIGIN, APP_SCHEME, devServer } from './renderer-origin';
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true } },
+]);
 
 const LINUX_DESKTOP_NAME = 'com.treenote.app.desktop';
 const QUIT_FLUSH_TIMEOUT_MS = 5000;
@@ -91,7 +96,7 @@ function requestRendererFlush(win: BrowserWindow): void {
   flushInProgress = true;
   win.webContents.send(IPC.PREPARE_QUIT);
 
-  setTimeout(() => {
+  const timeout = setTimeout(() => {
     if (!allowClose) {
       logger.info('Quit flush timed out; closing window.');
       allowClose = true;
@@ -99,6 +104,7 @@ function requestRendererFlush(win: BrowserWindow): void {
       win.close();
     }
   }, QUIT_FLUSH_TIMEOUT_MS);
+  win.once('closed', () => clearTimeout(timeout));
 }
 
 async function createWindow(): Promise<void> {
@@ -130,12 +136,7 @@ async function createWindow(): Promise<void> {
     }
   });
 
-  // In dev, load from vite dev server; in prod, load from file
-  if (process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
-  } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
-  }
+  void mainWindow.loadURL(devServer()?.href ?? APP_ORIGIN + '/index.html');
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -163,6 +164,18 @@ if (gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    protocol.registerSource(APP_SCHEME, {
+      routes: [
+        {
+          match: { host: APP_HOST },
+          source: { type: 'directory', root: join(__dirname, '../renderer') },
+        },
+      ],
+    });
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
+      callback(false),
+    );
     registerNavigationGuards();
 
     registerIpcHandlers({

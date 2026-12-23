@@ -1,8 +1,6 @@
 import { View } from '../core/View';
-import type { App } from '../core/App';
 import type { NoteNode } from '../models/NoteNode';
 import { createDiv, createEl } from '../helpers/dom';
-import { debounce } from '../helpers/debounce';
 
 /**
  * Note editor with title input and content textarea.
@@ -12,16 +10,6 @@ export class EditorView extends View {
   private contentArea!: HTMLTextAreaElement;
   private emptyStateEl!: HTMLElement;
   private activeNodeId: string | null = null;
-  private debouncedContentUpdate: ReturnType<typeof debounce>;
-
-  constructor(app: App, parentEl: HTMLElement) {
-    super(app, parentEl);
-    this.debouncedContentUpdate = debounce((content: string) => {
-      if (this.activeNodeId) {
-        this.app.vault.updateContent(this.activeNodeId, content);
-      }
-    }, 300);
-  }
 
   getViewType(): string {
     return 'editor';
@@ -80,12 +68,11 @@ export class EditorView extends View {
       }
     });
 
-    // Content change (debounced)
+    // Update the selected note synchronously. Vault already debounces disk writes.
     this.registerDomEvent(this.contentArea, 'input', () => {
-      this.debouncedContentUpdate(this.contentArea.value);
+      if (this.activeNodeId)
+        this.app.vault.updateContent(this.activeNodeId, this.contentArea.value);
     });
-
-    this.register(() => this.debouncedContentUpdate.cancel());
   }
 
   focus(): void {

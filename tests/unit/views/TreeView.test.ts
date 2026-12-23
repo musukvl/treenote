@@ -131,6 +131,16 @@ describe('TreeView drag-and-drop', () => {
     parentEl.remove();
   });
 
+  it('releases stale tree item handlers when rebuilding the tree', () => {
+    const oldItem = getItemEl('a');
+    const select = vi.spyOn(treeView, 'selectNode');
+    treeView.app.events.trigger('tree-changed');
+    oldItem.click();
+    expect(select).not.toHaveBeenCalled();
+    getItemEl('a').click();
+    expect(select).toHaveBeenCalledWith('a');
+  });
+
   function getItemEl(nodeId: string): HTMLElement {
     const el = parentEl.querySelector(`[data-node-id="${nodeId}"]`) as HTMLElement;
     expect(el).toBeTruthy();

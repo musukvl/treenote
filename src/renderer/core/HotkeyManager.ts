@@ -26,7 +26,7 @@ export class HotkeyManager extends Component {
   }
 
   /** Register a keyboard shortcut. */
-  register(
+  registerHotkey(
     key: string,
     description: string,
     callback: () => void,

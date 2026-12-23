@@ -78,14 +78,14 @@ describe('registerNavigationGuards', () => {
       },
     );
 
-    expect(contentsOn).toHaveBeenCalledWith('will-navigate', expect.any(Function));
+    expect(contentsOn).toHaveBeenCalledWith('will-frame-navigate', expect.any(Function));
     expect(setWindowOpenHandler).toHaveBeenCalledWith(expect.any(Function));
 
-    const willNavigate = contentsOn.mock.calls[0]![1] as (
-      event: { preventDefault: () => void },
-      url: string,
-    ) => void;
-    willNavigate({ preventDefault }, 'https://evil.example');
+    contentsOn.mock.calls[0]![1]({
+      preventDefault,
+      isMainFrame: true,
+      url: 'https://evil.example',
+    });
     expect(preventDefault).toHaveBeenCalled();
 
     const windowOpenHandler = setWindowOpenHandler.mock.calls[0]![0] as () => {
@@ -94,7 +94,7 @@ describe('registerNavigationGuards', () => {
     expect(windowOpenHandler()).toEqual({ action: 'deny' });
   });
 
-  it('allows will-navigate to the Vite renderer origin', () => {
+  it('allows will-frame-navigate to the Vite renderer origin', () => {
     process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173/';
 
     const preventDefault = vi.fn();
@@ -109,11 +109,11 @@ describe('registerNavigationGuards', () => {
       },
     );
 
-    const willNavigate = contentsOn.mock.calls[0]![1] as (
-      event: { preventDefault: () => void },
-      url: string,
-    ) => void;
-    willNavigate({ preventDefault }, 'http://localhost:5173/');
+    contentsOn.mock.calls[0]![1]({
+      preventDefault,
+      isMainFrame: true,
+      url: 'http://localhost:5173/',
+    });
     expect(preventDefault).not.toHaveBeenCalled();
   });
 });

@@ -1,52 +1,43 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { app } from 'electron';
 import { isTrustedIpcSender } from '../../../src/main/ipc-security';
 
-describe('isTrustedIpcSender', () => {
-  const originalRendererUrl = process.env.ELECTRON_RENDERER_URL;
+vi.mock('electron', () => ({ app: { isPackaged: false } }));
 
+const frame = { origin: 'treenote://bundle', detached: false, parent: null };
+
+describe('isTrustedIpcSender', () => {
   afterEach(() => {
-    if (originalRendererUrl === undefined) {
-      delete process.env.ELECTRON_RENDERER_URL;
-    } else {
-      process.env.ELECTRON_RENDERER_URL = originalRendererUrl;
+    vi.unstubAllEnvs();
+    Object.assign(app, { isPackaged: false });
+  });
+
+  it('only accepts the bundled main frame in production', () => {
+    Object.assign(app, { isPackaged: true });
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173');
+    expect(isTrustedIpcSender(frame as never)).toBe(true);
+    expect(isTrustedIpcSender(null)).toBe(false);
+    expect(isTrustedIpcSender({ ...frame, detached: true } as never)).toBe(false);
+    expect(isTrustedIpcSender({ ...frame, parent: frame } as never)).toBe(false);
+    for (const origin of [
+      'null',
+      'file://',
+      'http://localhost:5173',
+      'treenote://bundle.example',
+    ]) {
+      expect(isTrustedIpcSender({ ...frame, origin } as never)).toBe(false);
     }
   });
 
-  it('rejects null or detached frames', () => {
-    expect(isTrustedIpcSender(null)).toBe(false);
-    expect(isTrustedIpcSender({ url: 'file:///app/index.html', detached: true } as never)).toBe(
-      false,
-    );
+  it('only accepts the configured Vite origin in development', () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173/');
+    expect(isTrustedIpcSender({ ...frame, origin: 'http://localhost:5173' } as never)).toBe(true);
+    expect(isTrustedIpcSender({ ...frame, origin: 'http://localhost:5174' } as never)).toBe(false);
+    expect(isTrustedIpcSender(frame as never)).toBe(false);
   });
 
-  it('allows file: protocol in production', () => {
-    delete process.env.ELECTRON_RENDERER_URL;
-
-    expect(
-      isTrustedIpcSender({
-        url: 'file:///C:/app/out/renderer/index.html',
-        detached: false,
-      } as never),
-    ).toBe(true);
-    expect(isTrustedIpcSender({ url: 'https://evil.example', detached: false } as never)).toBe(
-      false,
-    );
-  });
-
-  it('allows only the Vite renderer origin in development', () => {
-    process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173/';
-
-    expect(isTrustedIpcSender({ url: 'http://localhost:5173/', detached: false } as never)).toBe(
-      true,
-    );
-    expect(
-      isTrustedIpcSender({ url: 'http://localhost:5173/src/main.ts', detached: false } as never),
-    ).toBe(true);
-    expect(
-      isTrustedIpcSender({
-        url: 'http://localhost:5173.attacker.com/',
-        detached: false,
-      } as never),
-    ).toBe(false);
+  it('never grants IPC access to a remote dev server', () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'https://remote.example');
+    expect(isTrustedIpcSender({ ...frame, origin: 'https://remote.example' } as never)).toBe(false);
   });
 });

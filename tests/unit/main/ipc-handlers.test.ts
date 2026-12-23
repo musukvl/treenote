@@ -21,12 +21,12 @@ const validTreeJson = JSON.stringify({
   },
 });
 
-function trustedEvent(): { senderFrame: { url: string; detached: boolean } } {
-  return { senderFrame: { url: 'file:///app/index.html', detached: false } };
+function trustedEvent() {
+  return { senderFrame: { origin: 'treenote://bundle', parent: null, detached: false } };
 }
 
-function untrustedEvent(): { senderFrame: { url: string; detached: boolean } } {
-  return { senderFrame: { url: 'https://evil.example', detached: false } };
+function untrustedEvent() {
+  return { senderFrame: { origin: 'https://evil.example', parent: null, detached: false } };
 }
 
 const {
@@ -176,6 +176,15 @@ describe('registerIpcHandlers', () => {
     expect(fileManager.ensureFileExists).toHaveBeenCalledTimes(1);
     expect(fileManager.read).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith('Opened data file: /tmp/selected-notes.tnyml');
+  });
+
+  it('restores the previous path if preparing an external file fails', async () => {
+    fileManager.ensureFileExists.mockRejectedValueOnce(new Error('access denied'));
+    await expect(
+      handleCallbacks.get(IPC.OPEN_PATH)!(trustedEvent(), '/tmp/new.tnyml'),
+    ).rejects.toThrow('access denied');
+    expect(fileManager.setFilePath).toHaveBeenLastCalledWith('/tmp/notes.tnyml');
+    expect(fileManager.read).not.toHaveBeenCalled();
   });
 
   it('rejects opening an invalid data file and restores the previous path', async () => {

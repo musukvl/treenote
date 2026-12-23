@@ -4,7 +4,9 @@ directories:
   buildResources: resources
   output: dist
 files:
-  - out/**/*
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
 # Register .tnyml with the OS (NSIS registry keys on Windows,
 # CFBundleDocumentTypes on macOS, mime type + desktop entry on Linux).
 # icon resolves per platform from buildResources: file-icon.ico / .icns / .png.
@@ -16,8 +18,6 @@ fileAssociations:
     role: Editor
     icon: file-icon
 # Harden the packaged Electron binary (build-time fuses).
-# Keep grantFileProtocolExtraPrivileges enabled — production loads the
-# renderer via loadFile (file://).
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true
@@ -26,7 +26,7 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   loadBrowserProcessSpecificV8Snapshot: false
-  grantFileProtocolExtraPrivileges: true
+  grantFileProtocolExtraPrivileges: false
 win:
   target: [nsis, portable]
   icon: resources/icon.ico
@@ -41,6 +41,7 @@ mac:
   target: [dmg]
   icon: resources/icon.icns
 linux:
+  category: Office
   target: [AppImage, deb]
   icon: resources/icon.png
   desktop:

@@ -1,34 +1,24 @@
-# TreeNote v1.0.9 Release Notes
+# TreeNote v1.0.10
 
-## Overview
+## Editing and saving
 
-First public release since v1.0.6. Notes now use the `.tnyml` file type, the desktop app ships Electron 44.4.5, and the development toolchain is updated. Editing, search, and shortcuts work as before.
+- Switching notes or quitting immediately after typing now keeps the last edit on the correct note.
+- Saves run in order, so an earlier write cannot mark newer changes as saved.
+- If opening a file fails, subsequent saves still go to the previous file.
 
-## File type: `.tnyml`
+Existing `.tnyml` files work without conversion.
 
-- Default data file is `notes.tnyml`. The Open dialog filters on `*.tnyml`.
-- Windows, macOS, and Linux register `.tnyml` with TreeNote.
-- Opening a `.tnyml` file while TreeNote is running switches to that file after flushing pending saves.
-- Existing `.yaml` / `.yml` files are not picked up automatically. Rename to `.tnyml`, or open once via File → Open with “All Files”.
+## Runtime and security
 
-## Runtime
+TreeNote now uses Electron 45.8.2 and js-yaml 5.6.1. The app loads its interface from a dedicated local origin, limits privileged requests to the main frame and denies unnecessary browser permissions.
 
-- **Electron 44.4.5** (64-bit only). macOS 13 (Ventura) or later is required for this series.
-- **electron-builder 26.17.0** for packaging.
-- Development and CI require **Node.js 22.22.2+**.
+## Downloads
 
-## Tooling (developers)
+| File                        | Platform                       |
+| --------------------------- | ------------------------------ |
+| `TreeNote-Setup-1.0.10.exe` | Windows installer              |
+| `TreeNote-1.0.10.exe`       | Windows portable               |
+| `TreeNote-1.0.10.dmg`       | macOS, Intel and Apple silicon |
+| `TreeNote-1.0.10.AppImage`  | Linux x86-64                   |
 
-- Vitest 5.0.2, jsdom 30.1.1, ESLint 10.11, Prettier 3.9.9, typescript-eslint 8.71, js-yaml 5.4.2.
-- TypeScript stays on 6.0.3 and Vite on 7.3.6 until electron-vite and typescript-eslint support the next majors.
-
-## Downloads (Windows)
-
-| Artifact               | Description         |
-| ---------------------- | ------------------- |
-| `TreeNote Setup *.exe` | NSIS installer      |
-| `TreeNote *.exe`       | Portable executable |
-
-## Downloads (macOS)
-
-See previous release notes for Homebrew / DMG install paths when a macOS build is published for this version.
+The Windows and macOS builds are unsigned. On Linux, make the AppImage executable before launching it.

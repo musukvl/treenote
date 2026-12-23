@@ -1,3 +1,4 @@
+import { Component } from '../core/Component';
 import { View } from '../core/View';
 import type { App } from '../core/App';
 import type { NoteNode } from '../models/NoteNode';
@@ -11,6 +12,7 @@ import { DeleteConfirmationModal } from './tree/DeleteConfirmationModal';
  * inline rename, and context menu.
  */
 export class TreeView extends View {
+  private readonly itemEvents = this.addChild(new Component());
   private treeContainerEl!: HTMLElement;
   private selectedNodeId: string | null = null;
   private nodeElements: Map<string, HTMLElement> = new Map();
@@ -61,6 +63,9 @@ export class TreeView extends View {
   }
 
   private renderTree(): void {
+    // Release handlers and references to nodes from the previous render.
+    this.itemEvents.unload();
+    this.itemEvents.load();
     this.treeContainerEl.empty();
     this.nodeElements.clear();
     const root = this.app.vault.root;
@@ -89,7 +94,7 @@ export class TreeView extends View {
       chevronEl.addClass(
         node.isExpanded ? 'tree-view__chevron--expanded' : 'tree-view__chevron--collapsed',
       );
-      this.registerDomEvent(chevronEl, 'click', (e) => {
+      this.itemEvents.registerDomEvent(chevronEl, 'click', (e) => {
         e.stopPropagation();
         this.toggleExpand(node.id);
       });
@@ -101,13 +106,15 @@ export class TreeView extends View {
     const labelEl = createSpan({ cls: 'tree-view__label', text: node.name, parent: itemEl });
 
     // Click to select
-    this.registerDomEvent(itemEl, 'click', () => this.selectNode(node.id));
+    this.itemEvents.registerDomEvent(itemEl, 'click', () => this.selectNode(node.id));
 
     // Double click to rename
-    this.registerDomEvent(itemEl, 'dblclick', () => this.startInlineRename(node.id, labelEl));
+    this.itemEvents.registerDomEvent(itemEl, 'dblclick', () =>
+      this.startInlineRename(node.id, labelEl),
+    );
 
     this.dragDropController.registerItem(itemEl, node, (type, handler) => {
-      this.registerDomEvent(itemEl, type as keyof HTMLElementEventMap, handler);
+      this.itemEvents.registerDomEvent(itemEl, type as keyof HTMLElementEventMap, handler);
     });
 
     this.nodeElements.set(node.id, itemEl);

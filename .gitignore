@@ -20,3 +20,6 @@ publish/
 *.tsbuildinfo
 __reports/
 __scripts/
+
+test-results/
+playwright-report/

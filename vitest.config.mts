@@ -13,7 +13,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@renderer': resolve(__dirname, 'src/renderer'),
+      '@renderer': resolve(import.meta.dirname, 'src/renderer'),
     },
   },
 });

@@ -15,4 +15,12 @@ npm ci
 echo "Building..."
 npm run build
 
+echo "Packaging..."
+case "$(uname -s)" in
+  Linux) target=(--linux AppImage) ;;
+  Darwin) target=(--mac dmg --universal) ;;
+  *) target=(--win) ;;
+esac
+npx electron-builder "${target[@]}" --config electron-builder.yml --publish never
+
 echo "=== Build complete ==="

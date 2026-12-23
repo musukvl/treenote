@@ -25,7 +25,7 @@ export class App extends Component {
 
     // Create subsystems (order matters)
     this.events = new Events();
-    this.logger = new Logger(this);
+    this.logger = new Logger();
     this.vault = this.addChild(new Vault(this, storage ?? new ElectronStorageAdapter()));
     this.hotkeys = this.addChild(new HotkeyManager(this));
     this.workspace = this.addChild(new Workspace(this));
@@ -62,18 +62,20 @@ export class App extends Component {
   }
 
   private registerGlobalHotkeys(): void {
-    this.hotkeys.register('Ctrl+S', 'Save', () => this.vault.saveNow());
-    this.hotkeys.register('Ctrl+N', 'New Note', () => this.workspace.createNote());
-    this.hotkeys.register('Ctrl+Shift+N', 'New Child Note', () => this.workspace.createChildNote());
-    this.hotkeys.register('F2', 'Rename Note', () => this.workspace.renameActiveNote());
-    this.hotkeys.register('Delete', 'Delete Note', () => this.workspace.deleteActiveNote(), {
+    this.hotkeys.registerHotkey('Ctrl+S', 'Save', () => this.vault.saveNow());
+    this.hotkeys.registerHotkey('Ctrl+N', 'New Note', () => this.workspace.createNote());
+    this.hotkeys.registerHotkey('Ctrl+Shift+N', 'New Child Note', () =>
+      this.workspace.createChildNote(),
+    );
+    this.hotkeys.registerHotkey('F2', 'Rename Note', () => this.workspace.renameActiveNote());
+    this.hotkeys.registerHotkey('Delete', 'Delete Note', () => this.workspace.deleteActiveNote(), {
       when: 'tree',
     });
-    this.hotkeys.register('Ctrl+F', 'Search', () => this.workspace.focusSearch());
-    this.hotkeys.register('Ctrl+1', 'Focus Tree', () => this.workspace.focusView('tree'));
-    this.hotkeys.register('Ctrl+2', 'Focus Editor', () => this.workspace.focusView('editor'));
-    this.hotkeys.register('Ctrl+3', 'Focus Search', () => this.workspace.focusView('search'));
-    this.hotkeys.register('Escape', 'Focus Tree', () => this.workspace.focusView('tree'));
+    this.hotkeys.registerHotkey('Ctrl+F', 'Search', () => this.workspace.focusSearch());
+    this.hotkeys.registerHotkey('Ctrl+1', 'Focus Tree', () => this.workspace.focusView('tree'));
+    this.hotkeys.registerHotkey('Ctrl+2', 'Focus Editor', () => this.workspace.focusView('editor'));
+    this.hotkeys.registerHotkey('Ctrl+3', 'Focus Search', () => this.workspace.focusView('search'));
+    this.hotkeys.registerHotkey('Escape', 'Focus Tree', () => this.workspace.focusView('tree'));
   }
 
   private registerMenuActions(): void {

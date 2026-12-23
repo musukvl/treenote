@@ -56,7 +56,7 @@ chmod +x "$INSTALL_DIR/$APP_NAME.AppImage"
 echo "Creating CLI launcher..."
 cat > "$BIN_DIR/$CLI_NAME" <<EOF
 #!/bin/bash
-exec "$INSTALL_DIR/$APP_NAME.AppImage" --no-sandbox "\$@"
+exec "$INSTALL_DIR/$APP_NAME.AppImage" "\$@"
 EOF
 chmod +x "$BIN_DIR/$CLI_NAME"
 
