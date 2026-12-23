@@ -165,7 +165,6 @@ export class Vault extends Component {
     node.updatedAt = Date.now();
     this.markDirty();
     this.app.events.trigger('note-renamed', nodeId, newName);
-    this.app.events.trigger('tree-changed');
   }
 
   updateContent(nodeId: string, content: string): void {

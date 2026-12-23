@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { _electron as electron } from 'playwright';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { createWelcomeData } from '../../src/renderer/models/NoteNode';
+import { createNoteNode, createWelcomeData } from '../../src/renderer/models/NoteNode';
 
 function launch(file: string) {
   return electron.launch({
@@ -15,6 +15,35 @@ function launch(file: string) {
     env: { ...process.env, ELECTRON_RENDERER_URL: '' },
   });
 }
+
+test('typing a title updates only its label and keeps the tree in place', async () => {
+  const file = test.info().outputPath('titles.tnyml');
+  const data = createWelcomeData();
+  data.root.children = Array.from({ length: 100 }, (_, i) =>
+    createNoteNode(`Note ${i}`, data.root.id),
+  );
+  await writeFile(file, JSON.stringify(data));
+  const app = await launch(file);
+  try {
+    const page = await app.firstWindow();
+    const tree = page.getByRole('tree');
+    const rows = tree.getByRole('treeitem');
+    await rows.nth(80).click();
+    const title = page.getByPlaceholder('Note title...');
+    await title.press('End');
+    const scrollTop = await tree.evaluate((el) => el.scrollTop);
+    expect(scrollTop).toBeGreaterThan(0);
+    const otherRow = await rows.first().elementHandle();
+    await title.pressSequentially('abc');
+    await page.keyboard.press('ControlOrMeta+s');
+    expect(await rows.first().evaluate((el, original) => el === original, otherRow)).toBe(true);
+    await expect(tree.locator('.tree-view__item--selected')).toHaveText('Note 80abc');
+    await expect(title).toBeFocused();
+    expect(await tree.evaluate((el) => el.scrollTop)).toBe(scrollTop);
+  } finally {
+    await app.close();
+  }
+});
 
 test('approved autosave also flushes the last edit on quit', async () => {
   const file = test.info().outputPath('notes with spaces.tnyml');

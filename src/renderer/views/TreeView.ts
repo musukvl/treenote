@@ -50,6 +50,12 @@ export class TreeView extends View {
 
     this.registerEvent(this.app.events.on('tree-changed', () => this.renderTree()));
     this.registerEvent(
+      this.app.events.on('note-renamed', (nodeId, name) => {
+        const label = this.nodeElements.get(nodeId)?.querySelector('.tree-view__label');
+        if (label) label.textContent = name;
+      }),
+    );
+    this.registerEvent(
       this.app.events.on('data-loaded', () => {
         this.selectedNodeId = null;
         this.renderTree();
@@ -212,24 +218,29 @@ export class TreeView extends View {
     input.select();
 
     let finished = false;
-    const finish = (): void => {
+    const finish = (commit: boolean): void => {
       if (finished) return;
       finished = true;
-      const newName = input.value.trim() || node.name;
-      this.app.vault.renameNote(nodeId, newName);
+      // Restore the label before the synchronous note-renamed event.
+      input.replaceWith(labelEl);
+      const newName = input.value.trim();
+      if (commit && newName && newName !== node.name) {
+        this.app.vault.renameNote(nodeId, newName);
+      }
     };
 
-    input.addEventListener('blur', finish);
+    input.addEventListener('blur', () => finish(true));
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') finish();
-      if (e.key === 'Escape') {
-        finished = true;
-        this.renderTree();
-      }
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      finish(e.key === 'Enter');
+      this.app.workspace.focusView(e.key === 'Enter' ? 'editor' : 'tree');
     });
   }
 
   private handleKeydown(e: KeyboardEvent): void {
+    if (e.target instanceof HTMLInputElement) return;
     const items = Array.from(this.nodeElements.entries());
     const currentIndex = items.findIndex(([id]) => id === this.selectedNodeId);
 

@@ -59,6 +59,11 @@ export class SearchView extends View {
         if (this.inputEl.value) this.performSearch();
       }),
     );
+    this.registerEvent(
+      this.app.events.on('note-renamed', () => {
+        if (this.inputEl.value.trim()) this.debouncedSearch();
+      }),
+    );
   }
 
   focus(): void {
