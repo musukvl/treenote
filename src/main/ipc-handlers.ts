@@ -48,7 +48,6 @@ async function switchToFile(fileManager: FileManager, filePath: string): Promise
   fileManager.setFilePath(filePath);
 
   try {
-    await fileManager.ensureFileExists();
     const content = await fileManager.read();
     if (content !== null) {
       parseAndValidateTreeJson(content);

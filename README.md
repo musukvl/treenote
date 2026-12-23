@@ -60,7 +60,7 @@ Supported startup argument formats:
 - `--file=/path/to/notes.tnyml`
 - `-f /path/to/notes.tnyml`
 
-If the file does not exist, TreeNote creates it automatically.
+If the file does not exist, TreeNote creates it on the first permitted save.
 
 ## Build
 
@@ -144,6 +144,8 @@ Additional scripts:
 - `npm run lint:fix`
 
 ## Data Storage
+
+TreeNote asks before the first automatic save each time you open a file, including when you expand or collapse a branch. **Cancel** or **Escape** turns autosave off for that session. Changes stay in memory and are discarded when you leave the file unless you use **File → Save** (Ctrl/Cmd+S). A manual save does not turn autosave back on.
 
 - Notes are stored in YAML, using the `.tnyml` file extension.
 - Default file name is `notes.tnyml`.

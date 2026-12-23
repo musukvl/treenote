@@ -41,6 +41,7 @@ export class HotkeyManager extends Component {
   }
 
   private handleKeydown(e: KeyboardEvent): void {
+    if (this.app.rootEl.inert) return;
     // Don't intercept when typing in inputs (unless it's a global shortcut)
     const target = e.target as HTMLElement;
     const isInputFocused =

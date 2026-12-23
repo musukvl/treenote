@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on(IpcChannels.PREPARE_QUIT, handler);
     return () => ipcRenderer.removeListener(IpcChannels.PREPARE_QUIT, handler);
   },
-  readyToQuit: (): void => {
-    ipcRenderer.send(IpcChannels.READY_TO_QUIT);
+  readyToQuit: (canClose: boolean): void => {
+    ipcRenderer.send(IpcChannels.READY_TO_QUIT, canClose);
   },
 } satisfies TreeNoteAPI);

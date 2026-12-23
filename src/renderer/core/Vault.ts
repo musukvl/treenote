@@ -20,17 +20,24 @@ export class Vault extends Component {
   private storage: StorageAdapter;
   private _data: TreeData | null = null;
   private _dirty = false;
+  private autosave: 'ask' | 'enabled' | 'disabled' = 'ask';
+  private needsInitialSave = false;
+  private recoverOnSave = false;
   private pendingSave: Promise<void> | null = null;
   private revision = 0;
   private _debouncedSave: ReturnType<typeof debounce>;
   private _index: Map<string, NoteNode> = new Map();
   private _consecutiveSaveErrors = 0;
 
-  constructor(app: App, storage: StorageAdapter) {
+  constructor(
+    app: App,
+    storage: StorageAdapter,
+    private readonly confirmAutosave: (filePath: string) => Promise<boolean>,
+  ) {
     super();
     this.app = app;
     this.storage = storage;
-    this._debouncedSave = debounce(() => this.save(), AUTO_SAVE_DELAY);
+    this._debouncedSave = debounce(() => this.save('automatic'), AUTO_SAVE_DELAY);
   }
 
   get root(): NoteNode | null {
@@ -45,6 +52,14 @@ export class Vault extends Component {
     return this._dirty;
   }
 
+  get autosaveDisabled(): boolean {
+    return this.autosave === 'disabled';
+  }
+
+  get hasSavedData(): boolean {
+    return !this.needsInitialSave;
+  }
+
   onload(): void {
     this.register(() => {
       this._debouncedSave.cancel();
@@ -53,6 +68,12 @@ export class Vault extends Component {
 
   /** Load data from file via IPC. Creates welcome data if no file exists. */
   async loadData(): Promise<void> {
+    this._debouncedSave.cancel();
+    this.autosave = 'ask';
+    this._dirty = false;
+    this.needsInitialSave = false;
+    this.recoverOnSave = false;
+    this._consecutiveSaveErrors = 0;
     this.app.logger.debug('Vault', 'Loading data...');
     try {
       const raw = await this.storage.load();
@@ -77,8 +98,7 @@ export class Vault extends Component {
 
         if (migrated) {
           this.app.logger.info('Vault', `Migrated data file to version ${data.metadata.version}.`);
-          this._dirty = true;
-          await this.save();
+          this.needsInitialSave = true;
         } else {
           this.app.logger.debug('Vault', `Loaded ${this.countNodes()} notes.`);
         }
@@ -87,7 +107,7 @@ export class Vault extends Component {
         return;
       }
 
-      await this.createFreshWelcomeData('Created welcome note.');
+      this.createFreshWelcomeData('Created welcome note.');
     } catch (err) {
       this.app.logger.error('Vault', 'Failed to load data', err);
       await this.recoverFromCorruptFile('Failed to read the data file.', err);
@@ -101,31 +121,25 @@ export class Vault extends Component {
       this.app.logger.error('Vault', reason);
     }
 
-    let quarantinePath: string | null = null;
+    // Even recovery must leave the original in place until the user permits a write.
+    this.recoverOnSave = true;
     try {
-      quarantinePath = await this.storage.quarantineCorrupt();
-    } catch (quarantineErr) {
-      this.app.logger.error('Vault', 'Failed to quarantine corrupt data file', quarantineErr);
-    }
-
-    const detail = quarantinePath
-      ? `${reason}\n\nThe original file was moved to:\n${quarantinePath}\n\nA new empty notes file will be created.`
-      : `${reason}\n\nA new empty notes file will be created.`;
-
-    try {
-      await this.storage.showError('Invalid data file', detail);
+      await this.storage.showError(
+        'Invalid data file',
+        reason +
+          '\n\nThe original is unchanged. Saving these new notes will move it to a .corrupt backup first.',
+      );
     } catch (dialogErr) {
       this.app.logger.error('Vault', 'Failed to show corrupt-file dialog', dialogErr);
     }
 
-    await this.createFreshWelcomeData('Created welcome note after corrupt-file recovery.');
+    this.createFreshWelcomeData('Created welcome note after corrupt-file recovery.');
   }
 
-  private async createFreshWelcomeData(logMessage: string): Promise<void> {
+  private createFreshWelcomeData(logMessage: string): void {
     this._data = createWelcomeData();
-    this._dirty = true;
+    this.needsInitialSave = true;
     this.rebuildIndex();
-    await this.save();
     this.app.logger.debug('Vault', logMessage);
     this.app.events.trigger('data-loaded', this._data);
   }
@@ -259,33 +273,62 @@ export class Vault extends Component {
     this.revision++;
     this._dirty = true;
     this.app.events.trigger('save-status-change', 'unsaved');
-    this._debouncedSave();
+    if (!this.autosaveDisabled) this._debouncedSave();
   }
 
-  /** Force immediate save. */
+  /** File → Save and Ctrl/Cmd+S are explicit one-off writes. */
   async saveNow(): Promise<void> {
     this._debouncedSave.cancel();
-    await this.save();
+    await this.save('manual');
   }
 
-  private async save(): Promise<void> {
-    // A manual save or quit must wait for an earlier autosave before taking its snapshot.
+  /** A cancelled first prompt or a failed write must not close the file under the user. */
+  async prepareToLeave(): Promise<boolean> {
+    this._debouncedSave.cancel();
+    const alreadyDisabled = this.autosaveDisabled;
+    await this.save('automatic');
+    return !this._dirty || alreadyDisabled;
+  }
+
+  private async save(mode: 'manual' | 'automatic'): Promise<void> {
+    // Include the prompt in the queue, so a concurrent quit cannot bypass it.
     while (this.pendingSave) await this.pendingSave;
-    if (!this._dirty) return;
-    this.pendingSave = this.writeSnapshot().finally(() => {
+    if (!this._dirty && !(mode === 'manual' && this.needsInitialSave)) return;
+    if (mode === 'automatic' && this.autosaveDisabled) return;
+    this.pendingSave = this.writeSnapshot(mode).finally(() => {
       this.pendingSave = null;
     });
     await this.pendingSave;
   }
 
-  private async writeSnapshot(): Promise<void> {
+  private async writeSnapshot(mode: 'manual' | 'automatic'): Promise<void> {
+    if (!this._data) return;
+    if (mode === 'automatic' && this.autosave === 'ask') {
+      let approved = false;
+      try {
+        approved = await this.confirmAutosave(await this.storage.getPath());
+      } catch (err) {
+        this.app.logger.error('Vault', 'Could not confirm autosave', err);
+      }
+      this.autosave = approved ? 'enabled' : 'disabled';
+      if (!approved) {
+        this._debouncedSave.cancel();
+        this.app.events.trigger('save-status-change', 'unsaved');
+        return;
+      }
+    }
+
     const revision = this.revision;
-    if (!this._data || !this._dirty) return;
     this.app.events.trigger('save-status-change', 'saving');
     try {
       this._data.metadata.updatedAt = Date.now();
       const json = JSON.stringify(this._data);
+      if (this.recoverOnSave) {
+        await this.storage.quarantineCorrupt();
+        this.recoverOnSave = false;
+      }
       await this.storage.save(json);
+      this.needsInitialSave = false;
       this._consecutiveSaveErrors = 0;
       if (revision !== this.revision) return;
       this._dirty = false;

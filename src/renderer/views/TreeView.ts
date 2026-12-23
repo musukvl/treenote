@@ -18,6 +18,7 @@ export class TreeView extends View {
   private nodeElements: Map<string, HTMLElement> = new Map();
   private readonly dragDropController: TreeDragDropController;
   private readonly deleteConfirmationModal = new DeleteConfirmationModal();
+  private autosaveDialog?: HTMLDialogElement;
 
   constructor(app: App, parentEl: HTMLElement) {
     super(app, parentEl);
@@ -60,6 +61,51 @@ export class TreeView extends View {
 
   focus(): void {
     this.treeContainerEl?.focus();
+  }
+
+  confirmAutosave(filePath: string): Promise<boolean> {
+    const dialog = createEl('dialog', {
+      cls: 'tree-view__modal tree-view__autosave',
+      attr: { 'aria-labelledby': 'autosave-title', 'aria-describedby': 'autosave-detail' },
+      parent: document.body,
+    });
+    this.autosaveDialog = dialog;
+    createDiv({
+      cls: 'tree-view__modal-title',
+      attr: { id: 'autosave-title' },
+      text: 'Enable autosave for this file?',
+      parent: dialog,
+    });
+    createDiv({ cls: 'tree-view__autosave-path', text: filePath, parent: dialog });
+    createDiv({
+      cls: 'tree-view__modal-message',
+      attr: { id: 'autosave-detail' },
+      text: 'Enable autosave to write your changes now and as you edit. Cancel keeps changes in memory only. Use File → Save before closing or switching files to keep them.',
+      parent: dialog,
+    });
+    const actions = createDiv({ cls: 'tree-view__modal-actions', parent: dialog });
+    const cancel = createEl('button', {
+      cls: 'tree-view__modal-btn',
+      text: 'Cancel',
+      parent: actions,
+    });
+    const enable = createEl('button', {
+      cls: 'tree-view__modal-btn tree-view__modal-btn--primary',
+      text: 'Enable autosave',
+      parent: actions,
+    });
+    cancel.autofocus = true;
+    cancel.onclick = (): void => dialog.close();
+    enable.onclick = (): void => dialog.close('enable');
+    dialog.onkeydown = (event): void => event.stopPropagation();
+    return new Promise((resolve) => {
+      dialog.onclose = (): void => {
+        this.autosaveDialog = undefined;
+        dialog.remove();
+        resolve(dialog.returnValue === 'enable');
+      };
+      dialog.showModal();
+    });
   }
 
   private renderTree(): void {
@@ -327,6 +373,7 @@ export class TreeView extends View {
   }
 
   override onunload(): void {
+    this.autosaveDialog?.close();
     this.dragDropController.dispose();
     this.deleteConfirmationModal.dispose();
     super.onunload();

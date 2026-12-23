@@ -37,5 +37,5 @@ export interface TreeNoteAPI {
   onMenuAction(callback: (action: string) => void): () => void;
   onExternalOpen(callback: (filePath: string) => void): () => void;
   onPrepareQuit(callback: () => void | Promise<void>): () => void;
-  readyToQuit(): void;
+  readyToQuit(canClose: boolean): void;
 }

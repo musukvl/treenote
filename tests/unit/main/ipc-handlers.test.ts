@@ -173,18 +173,17 @@ describe('registerIpcHandlers', () => {
 
     expect(result).toBe('/tmp/selected-notes.tnyml');
     expect(fileManager.setFilePath).toHaveBeenCalledWith('/tmp/selected-notes.tnyml');
-    expect(fileManager.ensureFileExists).toHaveBeenCalledTimes(1);
+    expect(fileManager.ensureFileExists).not.toHaveBeenCalled();
     expect(fileManager.read).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith('Opened data file: /tmp/selected-notes.tnyml');
   });
 
   it('restores the previous path if preparing an external file fails', async () => {
-    fileManager.ensureFileExists.mockRejectedValueOnce(new Error('access denied'));
+    fileManager.read.mockRejectedValueOnce(new Error('access denied'));
     await expect(
       handleCallbacks.get(IPC.OPEN_PATH)!(trustedEvent(), '/tmp/new.tnyml'),
     ).rejects.toThrow('access denied');
     expect(fileManager.setFilePath).toHaveBeenLastCalledWith('/tmp/notes.tnyml');
-    expect(fileManager.read).not.toHaveBeenCalled();
   });
 
   it('rejects opening an invalid data file and restores the previous path', async () => {
@@ -209,7 +208,7 @@ describe('registerIpcHandlers', () => {
 
     expect(result).toBe('/tmp/external-notes.tnyml');
     expect(fileManager.setFilePath).toHaveBeenCalledWith('/tmp/external-notes.tnyml');
-    expect(fileManager.ensureFileExists).toHaveBeenCalledTimes(1);
+    expect(fileManager.ensureFileExists).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('Opened data file: /tmp/external-notes.tnyml');
   });
 

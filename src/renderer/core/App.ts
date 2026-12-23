@@ -18,6 +18,7 @@ export class App extends Component {
   readonly hotkeys: HotkeyManager;
   readonly logger: Logger;
   readonly rootEl: HTMLElement;
+  private switchingFile = false;
 
   constructor(rootEl: HTMLElement, storage?: StorageAdapter) {
     super();
@@ -26,18 +27,22 @@ export class App extends Component {
     // Create subsystems (order matters)
     this.events = new Events();
     this.logger = new Logger();
-    this.vault = this.addChild(new Vault(this, storage ?? new ElectronStorageAdapter()));
+    this.vault = this.addChild(
+      new Vault(this, storage ?? new ElectronStorageAdapter(), (filePath) =>
+        this.workspace.treeView.confirmAutosave(filePath),
+      ),
+    );
     this.hotkeys = this.addChild(new HotkeyManager(this));
     this.workspace = this.addChild(new Workspace(this));
   }
 
   async onload(): Promise<void> {
     this.logger.debug('App', 'Loading...');
+    this.registerQuitFlush();
     await this.vault.loadData();
     this.registerGlobalHotkeys();
     this.registerMenuActions();
     this.registerExternalOpen();
-    this.registerQuitFlush();
     this.logger.debug('App', 'Loaded successfully.');
   }
 
@@ -49,12 +54,13 @@ export class App extends Component {
     if (!window.api?.onPrepareQuit) return;
 
     const unsubscribe = window.api.onPrepareQuit(async () => {
+      let canClose = false;
       try {
-        await this.vault.saveNow();
+        canClose = !this.switchingFile && (await this.vault.prepareToLeave());
       } catch (err) {
         this.logger.error('App', 'Failed to flush saves before quit', err);
       } finally {
-        window.api.readyToQuit();
+        window.api.readyToQuit(canClose);
       }
     });
 
@@ -82,6 +88,7 @@ export class App extends Component {
     if (!window.api?.onMenuAction) return;
 
     const unsubscribe = window.api.onMenuAction((action: string) => {
+      if (this.switchingFile || document.querySelector('dialog[open]')) return;
       switch (action) {
         case 'new-note':
           this.workspace.createNote();
@@ -117,34 +124,31 @@ export class App extends Component {
     if (!window.api?.onExternalOpen) return;
 
     const unsubscribe = window.api.onExternalOpen((filePath: string) => {
-      void this.openExternalFile(filePath);
+      void this.openFile(filePath);
     });
 
     this.register(unsubscribe);
   }
 
-  /** Open a file requested by the OS (double-click / "Open with"). */
-  private async openExternalFile(filePath: string): Promise<void> {
-    await this.vault.saveNow();
+  /** Keep edits for the previous tree away from the newly selected file. */
+  private async openFile(externalPath?: string): Promise<void> {
+    if (this.switchingFile) return;
+    this.switchingFile = true;
     try {
-      await window.api.openPath(filePath);
-      await this.vault.loadData();
-      this.events.trigger('active-note-change', null);
-    } catch (err) {
-      this.logger.error('App', 'Failed to open file from OS', err);
-    }
-  }
-
-  private async openFile(): Promise<void> {
-    await this.vault.saveNow();
-    try {
-      const filePath = await window.api.openFile();
+      if (!(await this.vault.prepareToLeave())) return;
+      this.rootEl.inert = true;
+      const filePath = externalPath
+        ? await window.api.openPath(externalPath)
+        : await window.api.openFile();
       if (!filePath) return;
 
       await this.vault.loadData();
       this.events.trigger('active-note-change', null);
     } catch (err) {
       this.logger.error('App', 'Failed to open file', err);
+    } finally {
+      this.rootEl.inert = false;
+      this.switchingFile = false;
     }
   }
 }

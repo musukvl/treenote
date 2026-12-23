@@ -15,7 +15,6 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const LINUX_DESKTOP_NAME = 'com.treenote.app.desktop';
-const QUIT_FLUSH_TIMEOUT_MS = 5000;
 
 app.setName('TreeNote');
 
@@ -95,19 +94,9 @@ function requestRendererFlush(win: BrowserWindow): void {
   if (flushInProgress) return;
   flushInProgress = true;
   win.webContents.send(IPC.PREPARE_QUIT);
-
-  const timeout = setTimeout(() => {
-    if (!allowClose) {
-      logger.info('Quit flush timed out; closing window.');
-      allowClose = true;
-      flushInProgress = false;
-      win.close();
-    }
-  }, QUIT_FLUSH_TIMEOUT_MS);
-  win.once('closed', () => clearTimeout(timeout));
 }
 
-async function createWindow(): Promise<void> {
+function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -124,12 +113,16 @@ async function createWindow(): Promise<void> {
 
   const filePath = resolveDataFilePath(process.argv);
   fileManager = new FileManager(filePath);
-  await fileManager.ensureFileExists();
 
   buildMenu(mainWindow);
 
   mainWindow.on('close', (event) => {
-    if (allowClose) return;
+    if (
+      allowClose ||
+      mainWindow?.webContents.isCrashed() ||
+      mainWindow?.webContents.isLoadingMainFrame()
+    )
+      return;
     event.preventDefault();
     if (mainWindow) {
       requestRendererFlush(mainWindow);
@@ -183,22 +176,24 @@ if (gotSingleInstanceLock) {
       getMainWindow: () => mainWindow,
     });
 
-    ipcMain.on(IPC.READY_TO_QUIT, (event) => {
+    ipcMain.on(IPC.READY_TO_QUIT, (event, canClose: unknown) => {
       if (!isTrustedIpcSender(event.senderFrame)) {
         return;
       }
-      allowClose = true;
+      if (!flushInProgress || event.sender !== mainWindow?.webContents) return;
       flushInProgress = false;
+      if (canClose !== true) return;
+      allowClose = true;
       const win = BrowserWindow.fromWebContents(event.sender);
       win?.close();
     });
 
-    void createWindow();
+    createWindow();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         allowClose = false;
-        void createWindow();
+        createWindow();
       }
     });
   });

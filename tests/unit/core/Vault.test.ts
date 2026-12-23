@@ -62,7 +62,7 @@ describe('Vault.moveNote ordering', () => {
       showError: vi.fn().mockResolvedValue(undefined),
     };
 
-    vault = new Vault(app as never, mockStorage);
+    vault = new Vault(app as never, mockStorage, async () => false);
     vault.load();
     (vault as unknown as { _data: TreeData })._data = createTreeData();
     // Rebuild internal index after direct data assignment

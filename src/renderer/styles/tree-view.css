@@ -179,3 +179,31 @@
 .tree-view__modal-btn--danger:hover {
   background: color-mix(in srgb, var(--color-danger) 85%, var(--color-bg-primary));
 }
+
+.tree-view__autosave {
+  max-width: calc(100vw - 2 * var(--space-lg));
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.tree-view__autosave::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.tree-view__autosave-path {
+  font: var(--font-size-sm) var(--font-family-mono);
+  overflow-wrap: anywhere;
+  background: var(--color-bg-secondary);
+  padding: var(--space-sm);
+  border-radius: 4px;
+}
+
+.tree-view__modal-btn--primary {
+  color: var(--color-bg-primary);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.tree-view__modal-btn--primary:hover {
+  background: var(--color-accent-hover);
+}

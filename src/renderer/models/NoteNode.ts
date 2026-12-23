@@ -40,7 +40,7 @@ export function createWelcomeData(): TreeData {
     '- Create new notes with Ctrl+N',
     '- Create child notes with Ctrl+Shift+N',
     '- Search notes with Ctrl+F',
-    '- Save manually with Ctrl+S (auto-save is also enabled)',
+    '- Save with Ctrl+S or enable autosave when prompted',
     '',
     'Start organizing your thoughts in a tree!',
   ].join('\n');
