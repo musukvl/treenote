@@ -1,24 +1,21 @@
-# TreeNote v1.0.11
+# TreeNote v1.0.12
 
-## Choose whether to autosave
+## Faster title editing in large trees
 
-TreeNote now asks before writing the first automatic change each time you open a file. The prompt shows the file path and appears even if the only change was expanding or collapsing a branch.
+Typing in a note title now updates just its label in the sidebar. Even with thousands of visible notes, the tree keeps its selection and scroll position while you type.
 
-- **Enable autosave** saves the current changes and keeps saving as you edit.
-- **Cancel** or **Escape** leaves the file untouched and shows **Autosave off** in the status bar.
-- **File → Save** (Ctrl+S or Cmd+S) saves once without enabling autosave.
+- Press **Enter** or click elsewhere to finish renaming a note in the tree. Press **Escape** to keep the original name.
+- Active search results update as you edit a title.
 
-With autosave off, unsaved edits stay in memory and are lost when you close the file or switch to another one. If the first prompt appears during a close or file switch, Cancel keeps the current file open.
-
-Opening an empty file leaves it unchanged. TreeNote creates a missing file only on the first permitted save. Existing `.tnyml` files need no conversion.
+This release fixes [issue #2](https://github.com/musukvl/treenote/issues/2). Existing `.tnyml` files need no conversion.
 
 ## Downloads
 
 | File                        | Platform                       |
 | --------------------------- | ------------------------------ |
-| `TreeNote-Setup-1.0.11.exe` | Windows installer              |
-| `TreeNote-1.0.11.exe`       | Windows portable               |
-| `TreeNote-1.0.11.dmg`       | macOS, Intel and Apple silicon |
-| `TreeNote-1.0.11.AppImage`  | Linux x86-64                   |
+| `TreeNote-Setup-1.0.12.exe` | Windows installer              |
+| `TreeNote-1.0.12.exe`       | Windows portable               |
+| `TreeNote-1.0.12.dmg`       | macOS, Intel and Apple silicon |
+| `TreeNote-1.0.12.AppImage`  | Linux x86-64                   |
 
 The Windows and macOS builds are unsigned. On Linux, make the AppImage executable before launching it.
